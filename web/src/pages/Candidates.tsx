@@ -4,6 +4,15 @@ import { useMeta, useHashRoute } from '../context'
 import { Empty, ErrBox, KV, Loading, Modal, PageHead, Score, StageTag, useToast } from '../components/ui'
 
 const RESUME_LABEL: Record<string, string> = { parsed: '已解析', pending: '待解析', failed: '解析失败', parsing: '解析中' }
+const SOURCE_LABEL: Record<string, string> = { referral: '内推', wecom_group: '群聊', wecom_direct: '单聊', job_board: '招聘网站', manual: '手工录入', doc_import: '文档导入' }
+
+function asList(v: any): any[] {
+  if (Array.isArray(v)) return v
+  if (typeof v === 'string') {
+    try { const parsed = JSON.parse(v); return Array.isArray(parsed) ? parsed : [] } catch { return [] }
+  }
+  return []
+}
 
 export default function Candidates({ id }: { id?: string }) {
   return id ? <CandidateDetail id={id} /> : <CandidateList />
@@ -143,6 +152,8 @@ function CandidateDetail({ id }: { id: string }) {
 
   const { application: a, candidate: c, job, resume, match } = data
   const parsed = resume?.parsed_content || {}
+  const sourceLabel = SOURCE_LABEL[c.source_type] || c.source_type || '渠道'
+  const educationList = asList(parsed.education)
 
   const recompute = async () => {
     setBusy(true)
@@ -166,8 +177,8 @@ function CandidateDetail({ id }: { id: string }) {
         <StageTag stage={a.current_stage} label={a.stage_label} />
         <span className={`chip ${a.application_status === 'active' ? 'green' : a.application_status === 'hired' ? 'green' : 'grey'}`}>{a.status_label}</span>
         <span className="chip">{c.city}</span>
-        <span className="chip">{c.source_type === 'referral' ? '内推' : c.source_type === 'wecom_group' ? '群聊' : c.source_type === 'job_board' ? '招聘网站' : c.source_type || '渠道'}</span>
-        {(c.tags || []).map((t: string) => <span className="chip grey" key={t}>{t}</span>)}
+        <span className="chip">{sourceLabel}</span>
+        {asList(c.tags).map((t: string) => <span className="chip grey" key={t}>{t}</span>)}
         <span className="muted" style={{ marginLeft: 'auto' }}>最近更新 {fmtTime(a.updated_at)}</span>
       </div>
 
@@ -185,8 +196,8 @@ function CandidateDetail({ id }: { id: string }) {
         <KV rows={[
           ['姓名', c.name], ['手机号（脱敏）', c.phone || '—'],
           ['邮箱', c.email || '—'], ['当前公司', c.current_company || '—'],
-          ['城市', c.city || '—'], ['工作年限', `${c.years_of_experience ?? '—'} 年`],
-          ['最高学历', c.highest_degree || '—'], ['来源', c.source_type || '—'],
+          ['城市', c.city || '—'], ['工作年限', c.years_of_experience != null ? `${c.years_of_experience} 年` : parsed.experience_years != null ? `约 ${parsed.experience_years} 年` : '—'],
+          ['最高学历', c.highest_degree || educationList[0]?.degree || '—'], ['来源', sourceLabel],
           ['归属 HR', c.owner_name || '—'], ['创建时间', fmtTime(c.created_at)],
         ]} />
       </div>
@@ -231,13 +242,13 @@ function CandidateDetail({ id }: { id: string }) {
         <div className="pane on">
           <div className="grid2 mt12">
             <div><div className="secthead" style={{ marginTop: 0 }}><h2>教育与经历</h2></div>
-              {(parsed.education || []).map((e: any, i: number) => <div className="eval" key={i}><b>{e.school || '—'}</b> · {e.degree || ''}<div className="muted">{e.major || ''} {e.start && `${e.start} - ${e.end || '至今'}`}</div></div>)}
-              {(parsed.experiences || []).slice(0, 4).map((e: any, i: number) => <div className="eval" key={i}><b>{e.company || '—'}</b> · {e.title || ''}<div className="muted">{e.start || ''} - {e.end || '至今'}</div><div style={{ fontSize: 12, marginTop: 4 }}>{e.description || ''}</div></div>)}
+              {asList(parsed.education).map((e: any, i: number) => <div className="eval" key={i}><b>{e.school || '—'}</b> · {e.degree || ''}<div className="muted">{e.major || ''} {e.start && `${e.start} - ${e.end || '至今'}`}</div></div>)}
+              {asList(parsed.experiences).slice(0, 4).map((e: any, i: number) => <div className="eval" key={i}><b>{e.company || '—'}</b> · {e.title || ''}<div className="muted">{e.start || ''} - {e.end || '至今'}</div><div style={{ fontSize: 12, marginTop: 4 }}>{e.description || ''}</div></div>)}
             </div>
             <div>
               <div className="secthead" style={{ marginTop: 0 }}><h2>技能与项目</h2></div>
-              <div className="row wrap">{(parsed.skills?.technical || []).map((s: string) => <span className="chip green" key={s}>{s}</span>)}</div>
-              <div className="mt12">{(parsed.projects || []).slice(0, 3).map((p: any, i: number) => <div className="eval" key={i}><b>{p.name || '项目'}</b><div style={{ fontSize: 12, marginTop: 4 }}>{p.description || ''}</div></div>)}</div>
+              <div className="row wrap">{asList(parsed.skills?.technical).map((s: string) => <span className="chip green" key={s}>{s}</span>)}</div>
+              <div className="mt12">{asList(parsed.projects).slice(0, 3).map((p: any, i: number) => <div className="eval" key={i}><b>{p.name || '项目'}</b><div style={{ fontSize: 12, marginTop: 4 }}>{p.description || ''}</div></div>)}</div>
             </div>
           </div>
         </div>
@@ -282,7 +293,7 @@ function CandidateDetail({ id }: { id: string }) {
           {data.evaluations.map((e: any) => (
             <div className="evalcard" key={e.id}>
               <div className="eh"><span>{e.round_label} · {e.interviewer_name} · {fmtTime(e.evaluated_at)}</span><span className={`chip ${e.recommendation === 'strong_yes' || e.recommendation === 'yes' ? 'green' : 'amber'}`}>{e.recommendation_label}</span></div>
-              <div className="eb">{e.overall_comment}<div className="muted mt8">优势：{(e.strengths || []).join('；')}　改进：{(e.improvement_areas || []).join('；')}</div></div>
+              <div className="eb">{e.overall_comment}<div className="muted mt8">优势：{asList(e.strengths).join('；')}　改进：{asList(e.improvement_areas).join('；')}</div></div>
             </div>
           ))}
           {!data.evaluations.length && <Empty title="还没有面试评价">评价可从收件箱的消息解析写入。</Empty>}
