@@ -478,7 +478,7 @@ export async function runParse(messageId, options = {}) {
     clearMessageTasks(messageId)
     createTasks(message, draft)
     run('UPDATE ingested_messages SET parse_result = ?, parse_engine = ?, parsed_at = ? WHERE id = ?', [json(draft), engine, now(), messageId])
-    if (draft.needs_review) {
+    if (draft.needs_review || options.reviewOnly) {
       run("UPDATE ingested_messages SET ingest_status = 'review' WHERE id = ?", [messageId])
       return { status: 'review', draft }
     }
