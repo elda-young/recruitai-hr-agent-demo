@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fmtTime, http, qs } from '../api'
 import { useHashRoute, useMeta } from '../context'
-import { Drawer, ErrBox, Loading, PageHead, useToast } from '../components/ui'
+import { Drawer, ErrBox, Loading, Modal, PageHead, useToast } from '../components/ui'
 
 const STATUS_META: Record<string, { label: string; tone: string }> = {
   parsing: { label: '解析中', tone: 'blue' },
@@ -34,6 +34,7 @@ export default function Inbox({ onChanged }: { onChanged: () => void }) {
   const [detail, setDetail] = useState<any>(null)
   const [jobs, setJobs] = useState<any[]>([])
   const [busy, setBusy] = useState(false)
+  const [ingestMode, setIngestMode] = useState<'manual' | 'import' | null>(null)
 
   const load = useCallback(() => {
     setLoading(true); setErr('')
@@ -106,6 +107,8 @@ export default function Inbox({ onChanged }: { onChanged: () => void }) {
         title="消息收件箱"
         sub={sub}
         acts={<>
+          <button className="btn ghost" onClick={() => setIngestMode('manual')}>手动录入</button>
+          <button className="btn ghost" onClick={() => setIngestMode('import')}>导入消息</button>
           <button className="btn ghost" onClick={retryFailed} disabled={busy}>重试失败项</button>
           <button className="btn solid" disabled={!selected.length || busy} onClick={() => batch('confirm')}>确认写入{selected.length ? `（${selected.length}）` : ''}</button>
         </>}
@@ -125,7 +128,7 @@ export default function Inbox({ onChanged }: { onChanged: () => void }) {
           <option value="wecom_group">群聊</option>
           <option value="wecom_direct">单聊</option>
           <option value="manual">手动录入</option>
-          <option value="import">导入</option>
+          <option value="doc_import">导入</option>
         </select>
         <select className="sel" value={range} onChange={(e) => setRange(e.target.value)} aria-label="时间范围">
           <option value="all">全部时间</option>
@@ -183,6 +186,16 @@ export default function Inbox({ onChanged }: { onChanged: () => void }) {
       )}
 
       <p className="note line">「待办」= 待确认 + 待跟进；「待跟进」是已写入但还挂着信息缺失或结果冲突的消息，就地补完即消失。文档冲突 doc_diff 统一在「文档同步 → 冲突处理」裁决，两者不是同一类。</p>
+
+      <IngestModal
+        open={!!ingestMode}
+        mode={ingestMode}
+        onClose={() => setIngestMode(null)}
+        onDone={(msg: string) => {
+          setIngestMode(null); setQuick('todo'); setSource(''); setRange('all'); setQ('')
+          toast(msg); load(); onChanged()
+        }}
+      />
 
       <MessageDrawer
         detail={detail}
@@ -415,5 +428,112 @@ function MessageDrawer({ detail, detailId, jobs, meta, busy, onClose, onSaved, o
         </div>
       )}
     </Drawer>
+  )
+}
+
+
+function IngestModal({ open, mode, onClose, onDone }: {
+  open: boolean
+  mode: 'manual' | 'import' | null
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const toast = useToast()
+  const [content, setContent] = useState('')
+  const [sender, setSender] = useState('周敏')
+  const [chatName, setChatName] = useState('')
+  const [sourceType, setSourceType] = useState('manual')
+  const [importText, setImportText] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setContent(''); setSender('周敏'); setChatName(''); setSourceType('manual')
+    setImportText(''); setFileName(''); setBusy(false)
+  }, [open, mode])
+
+  const importLines = importText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+
+  const submit = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (mode === 'import') {
+        if (!importLines.length) { toast('请粘贴或选择要导入的消息'); return }
+        let ok = 0
+        const errors: string[] = []
+        for (const line of importLines) {
+          try {
+            await http.post('/messages/ingest', { content: line, source_type: 'doc_import', chat_name: '批量导入', sender: '导入' })
+            ok++
+          } catch (e: any) { errors.push(e.message) }
+        }
+        onDone(`导入完成：成功 ${ok} 条${errors.length ? `，失败 ${errors.length} 条` : ''}`)
+      } else {
+        if (!content.trim()) { toast('请输入消息内容'); return }
+        await http.post('/messages/ingest', {
+          content: content.trim(), source_type: sourceType,
+          chat_name: chatName.trim() || (sourceType === 'manual' ? '手动录入' : '招聘群'),
+          sender: sender.trim() || '周敏',
+        })
+        onDone('已手动录入并解析')
+      }
+    } catch (e: any) { toast(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      wide
+      title={mode === 'import' ? '批量导入消息' : '手动录入消息'}
+      footer={<>
+        <button className="btn ghost" onClick={onClose}>取消</button>
+        <button className="btn solid" onClick={submit} disabled={busy}>{busy ? '解析中…' : mode === 'import' ? `导入 ${importLines.length} 条` : '录入并解析'}</button>
+      </>}
+    >
+      <p className="muted" style={{ marginBottom: 12 }}>
+        {mode === 'import'
+          ? '支持 TXT / CSV / MD 文本，一行一条消息；导入后统一进入「待确认」，再由人工核对。'
+          : '用于电话沟通、线下转述等未进入企业微信的消息；提交后立即走 AI 解析，低置信内容会留在待确认。'}
+      </p>
+
+      {mode === 'import' ? (
+        <>
+          <div className="row wrap" style={{ marginBottom: 10 }}>
+            <input type="file" accept=".txt,.csv,.md,text/plain" onChange={async (e) => {
+              const f = e.target.files?.[0]
+              if (!f) return
+              setFileName(f.name)
+              setImportText(await f.text())
+            }} />
+            {fileName && <span className="chip grey">{fileName}</span>}
+            <span className="muted" style={{ marginLeft: 'auto' }}>已识别 {importLines.length} 条</span>
+          </div>
+          <textarea className="inp" style={{ width: '100%', height: 240, padding: 10, lineHeight: 1.7 }} value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={'每行一条消息，例如：\n林嘉树二面安排在周四下午，面试官王臻\n陈星澜简历先放着，下周约初面'} />
+        </>
+      ) : (
+        <>
+          <div className="row wrap" style={{ marginBottom: 10 }}>
+            <label className="row" style={{ gap: 6 }}>来源
+              <select className="sel" value={sourceType} onChange={(e) => setSourceType(e.target.value)}>
+                <option value="manual">手动录入</option>
+                <option value="wecom_group">群聊</option>
+                <option value="wecom_direct">单聊</option>
+              </select>
+            </label>
+            <label className="row" style={{ gap: 6 }}>会话
+              <input className="inp" value={chatName} onChange={(e) => setChatName(e.target.value)} placeholder={sourceType === 'manual' ? '手动录入' : '招聘-前端'} style={{ width: 160 }} />
+            </label>
+            <label className="row" style={{ gap: 6 }}>发送人
+              <input className="inp" value={sender} onChange={(e) => setSender(e.target.value)} style={{ width: 120 }} />
+            </label>
+          </div>
+          <textarea className="inp" style={{ width: '100%', height: 180, padding: 10, lineHeight: 1.7 }} value={content} onChange={(e) => setContent(e.target.value)} placeholder="粘贴或输入招聘消息，例如：林嘉树二面安排在周四下午，面试官王臻，麻烦同步到系统" />
+          <p className="note" style={{ marginTop: 8 }}>提示：内容会按招聘语料自动抽取候选人、岗位、阶段、时间与面试评价；无法确定的字段会列在「待跟进」。</p>
+        </>
+      )}
+    </Modal>
   )
 }
