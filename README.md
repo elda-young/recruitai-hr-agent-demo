@@ -124,7 +124,7 @@ npm start         # http://127.0.0.1:8787
 运行测试：
 
 ```powershell
-npm test          # 8 个用例：时间归一化 + 核心 API 契约
+npm test          # 9 个用例：时间归一化 + 核心 API 契约 + 候选人详情
 npx tsc -p web/tsconfig.json --noEmit
 ```
 
