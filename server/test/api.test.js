@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { parseTime } from '../src/engine/timeparse.js'
+import { extractDraft } from '../src/engine/parse.js'
 
 const PORT = 8791
 const BASE = `http://127.0.0.1:${PORT}/api`
@@ -50,6 +51,34 @@ test('模糊时间不臆造日期', () => {
   const r = parseTime('时间待定', '2026-12-15T10:00:00+08:00')
   assert.equal(r.normalized_date, null)
   assert.equal(r.resolution, 'ambiguous')
+})
+
+test('同一消息出现互斥面试结论时进入待跟进，不自动落库', () => {
+  const draft = extractDraft({
+    content: '张知远二面，王臻觉得通过，李耕觉得不通过，两人意见不一致，先别写入台账',
+    chat_name: '招聘-前端',
+    sender: '王臻',
+    sent_at: '2026-12-15T10:00:00+08:00',
+  })
+  assert.equal(draft.candidate?.name, '张知远')
+  assert.equal(draft.stage?.value, 'interview_2')
+  assert.equal(draft.result, null)
+  assert.equal(draft.needs_review, true)
+  assert.ok(draft.issues.some((i) => i.issue_type === 'value_conflict' && i.field === 'interview_result'))
+})
+
+test('面试评价保留当前轮次，建议进入下一轮不会误判为已到 HR 面', () => {
+  const draft = extractDraft({
+    content: '高梓宁二面通过，技术基础扎实，建议推进下一轮。面评：专业技能 4.5/5，项目深度 4/5，沟通协作 3.5/5',
+    chat_name: '招聘-算法',
+    sender: '李耕',
+    sent_at: '2026-12-15T10:00:00+08:00',
+  })
+  assert.equal(draft.candidate?.name, '高梓宁')
+  assert.equal(draft.stage?.value, 'interview_2')
+  assert.equal(draft.result?.value, 'passed')
+  assert.ok(draft.evaluation)
+  assert.equal(draft.needs_review, false)
 })
 
 test('工作台聚合返回 KPI、漏斗与待跟进', async () => {
