@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { http, go, fmtTime } from './api'
 import { MetaCtx, useHashRoute } from './context'
-import { Loading, ToastHost, useToast } from './components/ui'
+import { Loading, Modal, ToastHost, useToast } from './components/ui'
+import { SIM_SCENARIOS, type SimScenario } from './demoScenarios'
 import Dashboard from './pages/Dashboard'
 import Inbox from './pages/Inbox'
 import Jobs from './pages/Jobs'
@@ -17,6 +18,7 @@ function Shell() {
   const [counts, setCounts] = useState<any>({})
   const [search, setSearch] = useState('')
   const [simulating, setSimulating] = useState(false)
+  const [simOpen, setSimOpen] = useState(false)
   const toast = useToast()
 
   const loadMeta = useCallback(() => {
@@ -37,11 +39,12 @@ function Shell() {
   const page = route.segments[0] || 'dashboard'
   const id = route.segments[1]
 
-  const simulate = async () => {
+  const simulate = async (scenario: SimScenario) => {
     setSimulating(true)
     try {
-      const r = await http.post('/messages/simulate')
-      toast('已模拟收到一条企业微信消息，AI 解析完成')
+      const r = await http.post('/messages/simulate', { preset: scenario })
+      setSimOpen(false)
+      toast(`已模拟：${scenario.label}，AI 解析完成`)
       go('/inbox')
       loadCounts()
       window.dispatchEvent(new CustomEvent('recruitai:refresh'))
@@ -106,7 +109,7 @@ function Shell() {
           </div>
           <div className="topright">
             <span className="env"><i />演示数据 · 非真实个人信息</span>
-            <button className="btn ghost" onClick={simulate} disabled={simulating}>
+            <button className="btn ghost" onClick={() => setSimOpen(true)} disabled={simulating}>
               {simulating ? '解析中…' : '模拟收到消息'}
             </button>
             <div className="who"><span className="avatar">周</span><b>周敏 · HR</b></div>
@@ -150,8 +153,57 @@ function Shell() {
             <span className="tag">DEMO</span>
           </div>
         </footer>
+
+        <SimulateModal
+          open={simOpen}
+          busy={simulating}
+          onClose={() => setSimOpen(false)}
+          onPick={simulate}
+        />
       </div>
     </MetaCtx.Provider>
+  )
+}
+
+function SimulateModal({ open, busy, onClose, onPick }: {
+  open: boolean
+  busy: boolean
+  onClose: () => void
+  onPick: (scenario: SimScenario) => void
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      wide
+      title="模拟收到招聘消息"
+      footer={<>
+        <span className="note" style={{ marginRight: 'auto', fontSize: 12 }}>点击场景即注入收件箱并自动解析</span>
+        <button className="btn ghost" onClick={onClose} disabled={busy}>取消</button>
+      </>}
+    >
+      <div className="simwrap">
+        <p className="note" style={{ marginBottom: 12 }}>
+          选择一个场景，覆盖面试安排、面试评价、Offer、信息缺失和结果冲突；进入收件箱后可点开查看 AI 解析与面评字段。
+        </p>
+        <div className="simlist">
+          {SIM_SCENARIOS.map((s) => (
+            <button key={s.key} className="simcard" onClick={() => onPick(s)} disabled={busy}>
+              <div className="simtop">
+                <b>{s.label}</b>
+                <span className="chip blue">{s.tags[0]}</span>
+              </div>
+              <div className="simdesc">{s.desc}</div>
+              <div className="simmeta">
+                {s.tags.slice(1).map((t) => <span key={t}>{t}</span>)}
+                <span className="mono">{s.source === 'wecom_group' ? '群聊' : '单聊'}</span>
+              </div>
+              <div className="simquote">{s.content}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Modal>
   )
 }
 
