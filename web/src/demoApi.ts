@@ -91,6 +91,13 @@ function filterApps(params: URLSearchParams) {
   return { items: rows.slice((page - 1) * size, page * size), total: rows.length, page, size }
 }
 
+function dashboardData() {
+  const d = clone(S.dashboard)
+  d.follow_ups = (d.follow_ups || []).slice().sort((a: any, b: any) =>
+    (Number(b.days) || 0) - (Number(a.days) || 0) || (Number(b.pending_tasks) || 0) - (Number(a.pending_tasks) || 0))
+  return d
+}
+
 function appDetail(id: string) {
   const base = S.appDetails[id]
   if (!base) throw new Error('申请不存在')
@@ -151,6 +158,55 @@ function simulateMessage() {
   return msg
 }
 
+function ingestDemoMessage(body: any) {
+  const content = String(body.content || '').trim()
+  if (!content) throw new Error('消息内容必填')
+  const today = new Date().toISOString().slice(0, 10)
+  const app = S.applications.find((a: any) => content.includes(a.name))
+  const cand = app ? { id: app.candidate_id, name: app.name } : null
+  const stages = [
+    ['二面', 'interview_2', '二面', 'second'],
+    ['初面', 'interview_1', '一面', 'first'],
+    ['一面', 'interview_1', '一面', 'first'],
+    ['HR 面', 'hr_interview', 'HR 面', 'hr'],
+    ['HR面', 'hr_interview', 'HR 面', 'hr'],
+    ['offer', 'offer', 'Offer', 'other'],
+  ] as const
+  const hit = stages.find((x) => content.includes(x[0]))
+  const result = /未通过|不通过|拒了/.test(content) ? 'failed' : /通过|过了/.test(content) ? 'passed' : null
+  const draft = {
+    summary: `${cand?.name || '未识别候选人'} · ${app?.job_title || '待选岗位'}${hit ? ` ${hit[2]}` : ''}`,
+    candidate: cand
+      ? { id: cand.id, name: cand.name, confidence: 0.96, evidence: `原文点名「${cand.name}」`, action: 'match' }
+      : { id: null, name: null, confidence: 0, evidence: '未匹配到候选人', action: 'create' },
+    other_candidates: [],
+    job: app ? { id: app.job_id, title: app.job_title, confidence: 0.9, source: 'application', evidence: '候选人唯一在办申请' } : null,
+    stage: hit ? { value: hit[1], label: hit[2], confidence: 0.9 } : null,
+    round: hit ? { value: hit[3], label: hit[2], confidence: 0.9 } : null,
+    result: result ? { value: result, label: result === 'passed' ? '通过' : '未通过', confidence: 0.88 } : null,
+    scheduled_at: null,
+    occurred_at: { timezone: 'Asia/Shanghai', raw_text: '手动录入', normalized_date: today, normalized_time: null, precision: 'date_only', resolution: 'resolved', confidence: 0.8 },
+    evaluation: /评价|沟通|技术|不错|一般/.test(content) ? { summary: content, raw_comment: content, recommendation: '待评估' } : null,
+    issues: cand ? [] : [{ field: 'candidate_name', message: '未匹配候选人，请人工确认' }],
+    evidence_quote: content,
+    field_confidence: { candidate_name: cand ? 0.96 : 0, job_title: app ? 0.9 : 0, current_stage: hit ? 0.9 : 0 },
+    needs_review: true,
+    review_reasons: ['手动录入/导入，需人工确认'],
+    detected_at: now(),
+  }
+  const n = S.messages.length + 1
+  const msg = {
+    id: `MSG-DEMO-${n}`, source_type: body.source_type || 'manual', chat_id: null,
+    chat_name: body.chat_name || '手动录入', sender: body.sender || '周敏', msg_type: 'text',
+    sent_at: body.sent_at || now(), content, dedup_key: body.dedup_key || `demo:${Date.now()}:${n}`,
+    ingest_status: 'review', parse_result: draft, parse_error: null, write_summary: null,
+    attachment: null, ignored_at: null, created_at: now(),
+  }
+  S.messages.unshift(msg)
+  S.messageDetails[msg.id] = { message: enrichMessage(msg), tasks: [], application: app || null, can: { confirm: true, ignore: true, retry: false, manual: false, restore: false } }
+  return msg
+}
+
 function confirmMessage(id: string, overrides: any = {}) {
   const m = S.messages.find((x: any) => x.id === id)
   if (!m) throw new Error('消息不存在')
@@ -182,7 +238,7 @@ export async function demoRequest(path: string, method = 'GET', body: any = {}) 
 
   if (method === 'GET') {
     if (p === '/meta') return S.meta
-    if (p === '/dashboard') return S.dashboard
+    if (p === '/dashboard') return dashboardData()
     if (p === '/jobs') {
       let items = S.jobs
       const st = q.get('status') || 'all'
@@ -261,7 +317,7 @@ export async function demoRequest(path: string, method = 'GET', body: any = {}) 
     return { id: m.id, status: 'review' }
   }
   if (p === '/messages/ingest') {
-    const m = simulateMessage()
+    const m = ingestDemoMessage(body)
     return { id: m.id, status: 'review' }
   }
   if (p === '/messages/batch') {
