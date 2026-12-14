@@ -3,8 +3,8 @@
 把企业微信里的招聘消息，变成可核对的候选人 / 面试 / 评价台账。  
 本项目是《RecruitAI 产品需求文档 V1.0》的可运行实现，用于 AI 产品经理岗位作业演示。
 
-- **在线预览（静态演示，免登录）**：`{{PAGES_URL}}`
-- **代码仓库**：`{{REPO_URL}}`
+- **在线预览（静态演示，免登录）**：`https://elda-young.github.io/recruitai-hr-agent-demo/`
+- **代码仓库**：`https://github.com/elda-young/recruitai-hr-agent-demo`
 - **备用预览（豆包 HTML，需登录豆包/飞书）**：https://rcnuq809uzu3.doubao.link/app/app_17kzhr3r17g
 
 > 所有候选人、岗位、消息均为**虚构演示数据**，不含真实个人信息。静态演示内置数据快照，刷新页面即恢复初始状态；本地全栈版使用 SQLite，可反复重置。
