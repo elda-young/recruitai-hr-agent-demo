@@ -1,5 +1,6 @@
 // 静态演示模式：用打包进页面的快照模拟完整 API（公网预览用，无需后端）
 import snapshot from './demo-data.json'
+import { SIM_SCENARIOS } from './demoScenarios'
 
 const S: any = JSON.parse(JSON.stringify(snapshot))
 const clone = (v: any) => JSON.parse(JSON.stringify(v))
@@ -127,34 +128,77 @@ function docOverview() {
   }
 }
 
-function simulateMessage() {
-  const n = S.messages.length + 1
+function simulateMessage(preset?: any) {
+  const p = preset || SIM_SCENARIOS[0]
+  const candidate = p.candidate || { id: null, name: null }
+  const date = new Date().toISOString().slice(0, 10)
   const draft = {
-    summary: '周子墨 · 高级前端工程师 二面',
-    candidate: { id: null, name: '周子墨', confidence: 0.96, evidence: '原文点名「周子墨」', action: 'create' },
+    summary: p.summary || `${candidate.name || '未识别候选人'} · ${p.job?.title || '待选岗位'}`,
+    candidate: candidate.id
+      ? { id: candidate.id, name: candidate.name, confidence: 0.96, evidence: `原文点名「${candidate.name}」`, action: 'match' }
+      : { id: null, name: candidate.name || null, confidence: candidate.name ? 0.9 : 0, evidence: candidate.name ? `原文点名「${candidate.name}」，系统无档案` : '未匹配到候选人', action: 'create' },
     other_candidates: [],
-    job: { id: 'J-FE', title: '高级前端工程师', confidence: 0.88, source: 'chat_mapping', evidence: '群「招聘-前端」绑定岗位' },
-    stage: { value: 'interview_2', label: '二面', confidence: 0.92 },
-    round: { value: 'second', label: '二面', confidence: 0.94 },
-    result: null,
-    scheduled_at: { timezone: 'Asia/Shanghai', raw_text: '明天下午三点', normalized_date: new Date(Date.now() + 86400000).toISOString().slice(0, 10), normalized_time: '15:00', normalized_datetime: `${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T15:00:00+08:00`, precision: 'date_time', resolution: 'resolved', confidence: 0.93 },
-    occurred_at: null,
-    evaluation: null,
-    issues: [],
-    evidence_quote: '周子墨二面安排在明天下午三点，面试官陈默，麻烦同步到系统',
-    field_confidence: { candidate_name: 0.96, job_title: 0.88, current_stage: 0.92, interview_round: 0.94, interview_scheduled_at: 0.93 },
-    needs_review: false,
-    review_reasons: [],
+    job: p.job ? { id: p.job.id, title: p.job.title, confidence: 0.9, source: 'chat_mapping', evidence: `群「${p.chat}」绑定岗位` } : null,
+    stage: p.stage || null,
+    round: p.round || null,
+    result: p.result || null,
+    scheduled_at: p.scheduled_at || null,
+    occurred_at: {
+      timezone: 'Asia/Shanghai', raw_text: '模拟消息发送时间', normalized_date: date,
+      normalized_time: null, precision: 'date_only', resolution: 'resolved', confidence: 0.9,
+    },
+    evaluation: p.evaluation || null,
+    issues: p.issues || [],
+    evidence_quote: p.content,
+    field_confidence: {
+      candidate_name: candidate.name ? 0.96 : 0,
+      job_title: p.job ? 0.9 : 0,
+      current_stage: p.stage?.confidence || 0,
+      interview_round: p.round?.confidence || 0,
+      interview_result: p.result?.confidence || 0,
+      interview_scheduled_at: p.scheduled_at?.confidence || 0,
+    },
+    needs_review: true,
+    review_reasons: (p.tasks || []).length ? ['存在待跟进项，需人工确认'] : ['模拟消息，请人工确认后写入'],
     detected_at: now(),
   }
+  const n = S.messages.length + 1
   const msg = {
-    id: `MSG-DEMO-${n}`, source_type: 'wecom_group', chat_id: 'wr_group_fe', chat_name: '招聘-前端',
-    sender: '张薇', msg_type: 'text', sent_at: now(), content: draft.evidence_quote,
-    dedup_key: `demo:${Date.now()}`, ingest_status: 'review', parse_result: draft,
-    parse_error: null, write_summary: null, attachment: null, ignored_at: null, created_at: now(),
+    id: `MSG-DEMO-${n}`, source_type: p.source || 'wecom_group', chat_id: p.chat_id || null,
+    chat_name: p.chat || '招聘群', sender: p.sender || '周敏', sent_at: now(),
+    content: p.content, msg_type: 'text', dedup_key: `demo:${Date.now()}:${n}`,
+    ingest_status: 'review', parse_result: draft, parse_error: null, write_summary: null,
+    attachment: null, ignored_at: null, created_at: now(),
   }
+  const app = candidate.id && p.job?.id ? appByPair(candidate.id, p.job.id) : null
+  const tasks = (p.tasks || []).map((t: any, i: number) => ({
+    id: `TASK-DEMO-${Date.now()}-${i}`,
+    task_type: t.task_type,
+    source: 'inbox_msg',
+    source_message_id: msg.id,
+    candidate_id: candidate.id || null,
+    application_id: app?.id || null,
+    field_name: t.field_name,
+    ai_value: t.ai_value || null,
+    system_value: t.system_value || null,
+    doc_value: null,
+    conflict_type: t.conflict_type || null,
+    confidence: 0.62,
+    evidence: p.content,
+    reason: t.reason,
+    suggest: null,
+    impact: null,
+    status: 'pending',
+    created_at: now(),
+  }))
   S.messages.unshift(msg)
-  S.messageDetails[msg.id] = { message: enrichMessage(msg), tasks: [], application: null, can: { confirm: true, ignore: true, retry: false, manual: false, restore: false } }
+  if (tasks.length) S.tasks.unshift(...tasks)
+  S.messageDetails[msg.id] = {
+    message: enrichMessage(msg),
+    tasks: tasks.map(enrichTask),
+    application: app || null,
+    can: { confirm: true, ignore: true, retry: false, manual: false, restore: false },
+  }
   return msg
 }
 
@@ -228,6 +272,27 @@ function confirmMessage(id: string, overrides: any = {}) {
   msgTasks.forEach((t: any) => { t.status = 'resolved'; t.resolved_at = now(); t.resolution_way = 'accept' })
   const app = appByPair(d.candidate?.id, d.job?.id)
   if (app && d.stage?.value) { app.current_stage = d.stage.value; app.stage_label = d.stage.label; app.updated_at = now() }
+  if (app && d.evaluation) {
+    const detail = S.appDetails[app.id]
+    const exists = (detail?.evaluations || []).some((e: any) => e.source_message_id === id)
+    if (detail && !exists) {
+      const ev = {
+        id: uid('EVA'), interview_id: null, application_id: app.id,
+        interviewer_id: null, interviewer_name: d.evaluation.interviewer_name || '面试官',
+        overall_comment: d.evaluation.summary || d.evaluation.raw_comment || '',
+        strengths: d.evaluation.strengths || [],
+        improvement_areas: d.evaluation.risks || [],
+        evidence_examples: d.evidence_quote,
+        recommendation: d.evaluation.recommendation || 'unknown',
+        dimension_scores: (d.evaluation.dimensions || []).map((x: any) => ({ dimension: x.name, note: x.note, score: x.score })),
+        source_type: 'wecom_group', source_message_id: id, review_status: 'confirmed',
+        version_no: 1, evaluated_at: now(), submitted_at: now(), created_at: now(), updated_at: now(),
+      }
+      detail.evaluations = [ev, ...(detail.evaluations || [])]
+      detail.application.evaluation_count = (detail.application.evaluation_count || 0) + 1
+      app.evaluation_count = (app.evaluation_count || 0) + 1
+    }
+  }
   S.messageDetails[id] = { message: enrichMessage(m), tasks: msgTasks.map(enrichTask), application: app || null, can: { confirm: false, ignore: false, retry: false, manual: false, restore: false } }
   return { ok: true, summary: { candidate: d.candidate?.name, stage: d.stage?.label, tasks_open: 0 } }
 }
@@ -313,7 +378,7 @@ export async function demoRequest(path: string, method = 'GET', body: any = {}) 
   }
 
   if (p === '/messages/simulate') {
-    const m = simulateMessage()
+    const m = simulateMessage(body.preset)
     return { id: m.id, status: 'review' }
   }
   if (p === '/messages/ingest') {
