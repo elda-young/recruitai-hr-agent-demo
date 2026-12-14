@@ -124,7 +124,7 @@ export default function Dashboard() {
             <tbody>
               {data.follow_ups.map((f: any) => (
                 <tr key={f.id} onClick={() => go(`/candidates/${f.id}`)}>
-                  <td><span className={`dotline`}><i className={`dot ${f.pending_tasks > 0 ? 'a' : f.days > 7 ? 'r' : 'g'}`} />{f.pending_tasks > 0 ? `待跟进 ${f.pending_tasks}` : f.days > 7 ? `超 ${f.days} 天` : '在办'}</span></td>
+                  <td><span className={`dotline`}><i className={`dot ${Number(f.days) >= 2 ? 'r' : Number(f.days) >= 1 ? 'a' : 'g'}`} />{f.pending_tasks > 0 ? `待跟进 ${f.pending_tasks}` : f.days > 7 ? `超 ${f.days} 天` : '在办'}</span></td>
                   <td className="who-cell">{f.name}<em>{f.city || ''}</em></td>
                   <td>{f.job_title}</td>
                   <td><StageTag stage={f.current_stage} label={f.stage_label} /></td>
