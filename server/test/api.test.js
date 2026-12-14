@@ -74,6 +74,21 @@ test('候选人列表支持筛选、排序与分页', async () => {
   }
 })
 
+test('候选人详情返回可渲染的候选人、申请与标签数组', async () => {
+  const list = await (await fetch(`${BASE}/applications?size=1`)).json()
+  const id = list.items[0]?.id
+  assert.ok(id)
+  const r = await fetch(`${BASE}/applications/${id}`)
+  assert.equal(r.status, 200)
+  const d = await r.json()
+  assert.equal(d.application.id, id)
+  assert.equal(d.candidate.id, d.application.candidate_id)
+  assert.ok(Array.isArray(d.candidate.tags))
+  assert.ok(Array.isArray(d.interviews))
+  assert.ok(Array.isArray(d.evaluations))
+  assert.ok(Array.isArray(d.events))
+})
+
 test('收件箱返回消息与待办计数', async () => {
   const r = await fetch(`${BASE}/messages?status=review`)
   assert.equal(r.status, 200)
