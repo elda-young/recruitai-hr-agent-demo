@@ -550,3 +550,35 @@ body{overflow:hidden}
 .cf-card .ch{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line2);background:var(--wash)}
 .cf-card .cb{padding:10px 12px;display:grid;gap:9px}
 .cf-card .cf{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line2);flex-wrap:wrap;align-items:center}
+
+
+/* ===== 窄屏适配（手机 / 小窗） ===== */
+@media (max-width: 760px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr 34px}
+  .top{grid-column:1;grid-row:1;flex-wrap:wrap;gap:8px;padding:8px 12px;height:auto}
+  .brand span{display:none}
+  .brand b{font-size:15px}
+  .search{order:3;flex:1 1 100%;min-width:0}
+  .topright{margin-left:auto;gap:6px}
+  .topright .btn{padding:0 8px;font-size:11px}
+  .topright .env,.topright .who{display:none}
+  .side{grid-column:1;grid-row:2;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px 8px;border-right:0;border-bottom:1px solid var(--line);gap:2px}
+  .side>div{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+  .side .grp,.side .foot{display:none}
+  .side .nav{white-space:nowrap;padding:6px 9px;border-left:0;border-radius:0}
+  .main{grid-column:1;grid-row:3;padding:0 12px 24px;min-height:0}
+  .phead{flex-wrap:wrap;height:auto;padding:12px 0 8px;gap:8px}
+  .phead h1{font-size:22px}
+  .phead .acts{flex-wrap:wrap}
+  .metrics{grid-template-columns:1fr 1fr}
+  .metric{padding:12px 10px}
+  .two,.jobs,.split,.setgrid,.wxwrap,.grid2,.grid3,.duo,.report,.idcard{grid-template-columns:1fr}
+  .split>div:first-child{border-right:0;border-bottom:1px solid var(--line)}
+  .jdcols{grid-template-columns:1fr 1fr}
+  .kv{grid-template-columns:80px 1fr}
+  .tablewrap,.main{overflow-x:auto}
+  .drawer{width:100vw!important;max-width:100vw}
+  .drawer.wide .split{grid-template-columns:1fr}
+  .footbar{grid-column:1;grid-row:4;font-size:10px;gap:6px;padding:0 10px;white-space:nowrap;overflow:hidden}
+  .footbar .right{display:none}
+}
