@@ -276,6 +276,9 @@ function MessageDrawer({ detail, detailId, jobs, meta, busy, onClose, onSaved, o
   const stageOptions = Object.entries(meta.labels.stage || {}) as [string, string][]
   const roundOptions = Object.entries(meta.labels.interview_round || {}) as [string, string][]
   const resultOptions = Object.entries(meta.labels.interview_result || {}) as [string, string][]
+  const evalDims = draft?.evaluation?.dimensions || draft?.evaluation?.dimension_notes || []
+  const evalStrengths = draft?.evaluation?.strengths || []
+  const evalRisks = draft?.evaluation?.risks || draft?.evaluation?.improvement_areas || []
 
   return (
     <Drawer
@@ -387,8 +390,24 @@ function MessageDrawer({ detail, detailId, jobs, meta, busy, onClose, onSaved, o
                 <div className="pgroup">
                   <div className="gh"><span>面试评价</span><span>{draft.evaluation.overall_rating ? `评分 ${draft.evaluation.overall_rating}/5` : '原文抽取'}</span></div>
                   <div className="gb">
-                    <div className="note">{draft.evaluation.summary || draft.evaluation.raw_comment || '见证据原文'}</div>
-                    <div className="muted">建议：{draft.evaluation.recommendation || '未给出'}</div>
+                    <div className="note">{draft.evaluation.summary || draft.evaluation.raw_comment || draft.evaluation.overall_comment || '见证据原文'}</div>
+                    {evalDims.length > 0 && (
+                      <div className="evaldims">
+                        {evalDims.map((d: any) => (
+                          <div className="evaldim" key={d.name}>
+                            <div className="en">{d.name}</div>
+                            <div className="ev"><b>{d.score}/5</b><span>{d.note}</span></div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {(evalStrengths.length > 0 || evalRisks.length > 0) && (
+                      <div className="evaltags">
+                        {evalStrengths.map((x: string) => <span key={`s-${x}`}>优势 · {x}</span>)}
+                        {evalRisks.map((x: string) => <span key={`r-${x}`}>风险 · {x}</span>)}
+                      </div>
+                    )}
+                    <div className="muted">建议：{meta.labels.recommendation?.[draft.evaluation.recommendation] || draft.evaluation.recommendation || '未给出'}</div>
                   </div>
                 </div>
               )}
