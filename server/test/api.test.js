@@ -61,6 +61,9 @@ test('工作台聚合返回 KPI、漏斗与待跟进', async () => {
   assert.ok(Array.isArray(d.funnel))
   assert.ok(d.funnel.length >= 5)
   assert.ok(Array.isArray(d.follow_ups))
+  for (let i = 1; i < d.follow_ups.length; i++) {
+    assert.ok(Number(d.follow_ups[i - 1].days) >= Number(d.follow_ups[i].days), 'follow_ups should be sorted by days descending')
+  }
 })
 
 test('候选人列表支持筛选、排序与分页', async () => {
