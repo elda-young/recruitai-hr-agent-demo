@@ -416,7 +416,8 @@ export function writeMessage(messageId, options = {}) {
         : get('SELECT * FROM interview_records WHERE application_id = ? AND round = ?', [application.id, round])
       if (!rec) rec = ensureInterviewRecord(application.id, round, { interviewer_names: ev.interviewer_name || null })
       const dedupe = get(
-        'SELECT * FROM interview_evaluations WHERE application_id = ? AND round = ? AND interviewer_name = ? AND source_message_id = ?',
+        `SELECT e.* FROM interview_evaluations e JOIN interview_records i ON i.id = e.interview_id
+         WHERE e.application_id = ? AND i.round = ? AND e.interviewer_name = ? AND e.source_message_id = ?`,
         [application.id, round, ev.interviewer_name || '', message.id],
       )
       if (!dedupe) {
