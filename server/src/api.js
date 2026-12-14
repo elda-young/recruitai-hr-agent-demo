@@ -590,10 +590,13 @@ api.post('/messages/ingest', async (req, res) => {
 })
 
 const SIM_MESSAGES = [
-  { content: '周子墨二面安排在明天下午三点，面试官陈默', chat: '招聘-前端', source: 'wecom_group', sender: '张薇' },
-  { content: '沈知夏简历不错，约个初面，周三上午十点', chat: '招聘-前端', source: 'wecom_group', sender: '周敏' },
-  { content: '顾清越今天一面通过，沟通清晰，技术稍弱，建议进入二面', chat: '招聘-数据', source: 'wecom_group', sender: '王臻' },
-  { content: '白若初的 offer 已发，等她确认', chat: '招聘-产品', source: 'wecom_direct', sender: '李耕' },
+  { content: '林嘉树二面安排在明天下午 15:00，面试官王臻，麻烦同步到系统', chat: '招聘-前端', chat_id: 'wr_group_fe', source: 'wecom_group', sender: '张薇' },
+  { content: '高梓宁二面通过，技术基础扎实，项目讲得清楚，沟通略偏内向，建议推进下一轮。面评：专业技能 4.5/5，项目深度 4/5，沟通协作 3.5/5', chat: '招聘-算法', chat_id: 'wr_group_algo', source: 'wecom_group', sender: '李耕' },
+  { content: '钟云舒一面未通过，前端基础还可以，但项目深度和工程化经验不足，建议暂不推进。面评：技术基础 3/5，项目深度 2.5/5，沟通 3.5/5', chat: '招聘-前端', chat_id: 'wr_group_fe', source: 'wecom_group', sender: '王臻' },
+  { content: '苏晓棠 offer 已发，base 上海，薪资还在确认，最晚周五回复', chat: '招聘-产品', chat_id: 'wr_group_pm', source: 'wecom_direct', sender: '李耕' },
+  { content: '陈星澜那边说下周再约，具体时间还没定，面试官也没确认', chat: '招聘-数据', chat_id: 'wr_group_da', source: 'wecom_direct', sender: '王臻' },
+  { content: '张知远二面，王臻觉得通过，李耕觉得不通过，两人意见不一致，先别写入台账', chat: '招聘-前端', chat_id: 'wr_group_fe', source: 'wecom_group', sender: '王臻' },
+  { content: '内推一位前端，新增候选人周子墨，8 年经验，目前在看出海业务机会，简历稍后发你', chat: '招聘-前端', chat_id: 'wr_group_fe', source: 'wecom_group', sender: '张薇' },
 ]
 
 api.post('/messages/simulate', async (req, res) => {
@@ -601,7 +604,7 @@ api.post('/messages/simulate', async (req, res) => {
     const preset = req.body?.preset
     const pickMsg = preset || SIM_MESSAGES[Math.floor(Math.random() * SIM_MESSAGES.length)]
     const { message } = ingestMessage({
-      source_type: pickMsg.source, chat_name: pickMsg.chat, sender: pickMsg.sender,
+      source_type: pickMsg.source, chat_id: pickMsg.chat_id || null, chat_name: pickMsg.chat, sender: pickMsg.sender,
       sent_at: now(), content: pickMsg.content, msg_type: 'text',
       dedup_key: `sim:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
     })
