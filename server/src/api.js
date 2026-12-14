@@ -155,7 +155,7 @@ api.get('/dashboard', (req, res) => {
        (SELECT t.task_type FROM review_tasks t WHERE t.application_id = a.id AND t.status = 'pending' ORDER BY t.created_at LIMIT 1) AS main_task
      FROM candidate_applications a JOIN candidates c ON c.id = a.candidate_id JOIN jobs j ON j.id = a.job_id
      WHERE a.application_status = 'active' AND a.current_stage NOT IN ('hired') ${jobId ? 'AND a.job_id = ?' : ''}
-     ORDER BY pending_tasks DESC, a.last_event_at ASC LIMIT 8`,
+     ORDER BY COALESCE(days, 0) DESC, pending_tasks DESC LIMIT 8`,
     jobId ? [jobId] : [],
   ).map((r) => ({ ...r, stage_label: LABELS.stage[r.current_stage], days: Math.max(0, r.days || 0) }))
 
