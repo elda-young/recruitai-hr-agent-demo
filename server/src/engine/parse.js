@@ -142,6 +142,17 @@ function detectEvaluation(text, sender, round) {
   else if (/(不建议|不合适|不推荐)/.test(text)) recommendation = 'not_recommend'
 
   const missingEval = /(评价稍后补|稍后补|回头补|补充评价)/.test(text)
+  const numericDims = [...text.matchAll(/([\u4e00-\u9fa5A-Za-z]{2,8})\s*([0-5](?:\.\d)?)\s*\/\s*5/g)]
+    .map((m) => ({ dimension: m[1], note: '面评原文评分', score: Number(m[2]) }))
+  const dimensionNotes = numericDims.length
+    ? numericDims
+    : [
+      ...strengths.map((s) => ({ dimension: s, note: '原文正向表述', score: 4 })),
+      ...gaps.map((s) => ({ dimension: s, note: '原文负向表述', score: 2 })),
+    ]
+  const overallRating = numericDims.length
+    ? Math.round((numericDims.reduce((sum, d) => sum + d.score, 0) / numericDims.length) * 10) / 10
+    : null
   return {
     interviewer_name: interviewer || sender || '',
     interviewer_source: interviewer ? 'explicit' : sender ? 'sender' : 'none',
@@ -151,10 +162,8 @@ function detectEvaluation(text, sender, round) {
     improvement_areas: gaps,
     evidence_examples: text.slice(0, 80),
     recommendation,
-    dimension_notes: [
-      ...strengths.map((s) => ({ dimension: s, note: '原文正向表述', score: 4 })),
-      ...gaps.map((s) => ({ dimension: s, note: '原文负向表述', score: 2 })),
-    ],
+    overall_rating: overallRating,
+    dimension_notes: dimensionNotes,
     confidence: missingEval ? 0.78 : 0.88,
     field_confidence: {
       round: round && round !== 'unknown' ? 0.93 : 0.4,
