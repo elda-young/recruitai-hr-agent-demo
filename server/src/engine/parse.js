@@ -212,14 +212,31 @@ export function extractDraft(message) {
     ? detectEvaluation(text, message.sender, roundHit?.value)
     : null
 
-  const result = resultHit?.value === 'cancelled' ? null : resultHit?.value || (cancelled ? 'cancelled' : null)
+  let result = resultHit?.value === 'cancelled' ? null : resultHit?.value || (cancelled ? 'cancelled' : null)
   const round = roundHit?.value || 'unknown'
   const stage = stageHit?.value || (round !== 'unknown' ? STAGE_TO_ROUND[round] || null : null)
+
+  // 同一句里既有“通过”又有“不通过”：视为面试官结论冲突，不自动落库
+  const negativeHits = text.match(/未通过|没通过|不通过|没过|挂了|不合适|淘汰|拒了/g) || []
+  const positiveText = text.replace(/未通过|没通过|不通过|没过|挂了|不合适|淘汰|拒了/g, '')
+  const resultConflict = negativeHits.length > 0 && /(通过|过了|可以进入|建议进入|进入下一轮)/.test(positiveText)
+  if (resultConflict) result = null
 
   const issues = []
   const warnings = []
   const reviewReasons = []
   const fieldConfidence = {}
+
+  if (resultConflict) {
+    issues.push({
+      issue_type: 'value_conflict',
+      field: 'interview_result',
+      values: ['通过', '不通过'],
+      evidence: '同一消息内出现两位面试官的互斥结论',
+      suggestion: '保留双方意见，由 HR 裁决后再写入台账',
+    })
+    reviewReasons.push('面试结论冲突，需人工裁决')
+  }
 
   if (!detected.length) {
     reviewReasons.push('候选人未识别，需人工指定')
