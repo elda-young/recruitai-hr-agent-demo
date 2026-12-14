@@ -608,7 +608,7 @@ api.post('/messages/simulate', async (req, res) => {
       sent_at: now(), content: pickMsg.content, msg_type: 'text',
       dedup_key: `sim:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
     })
-    const result = await runParse(message.id)
+    const result = await runParse(message.id, { reviewOnly: true })
     res.status(201).json({ id: message.id, ...result })
   } catch (err) {
     res.status(500).json({ error: err.message })
