@@ -418,9 +418,10 @@ api.get('/applications/:id', (req, res) => {
     ...e, event_label: LABELS.event_type[e.event_type] || e.event_type, round_label: LABELS.interview_round[e.round] || e.round, result_label: LABELS.interview_result[e.result] || null,
   }))
   const tasks = all("SELECT * FROM review_tasks WHERE application_id = ? ORDER BY created_at DESC", [row.id]).map(taskRow)
+  const candidate = get('SELECT * FROM candidates WHERE id = ?', [row.candidate_id])
   res.json({
     application: appRow({ ...row, stage_label: LABELS.stage[row.current_stage], status_label: LABELS.application_status[row.application_status], stage_tone: stageTone(row.current_stage) }),
-    candidate: get('SELECT * FROM candidates WHERE id = ?', [row.candidate_id]),
+    candidate: candidate ? { ...candidate, tags: jsonParse(candidate.tags, []) } : null,
     job: get('SELECT * FROM jobs WHERE id = ?', [row.job_id]),
     resume: resume ? { ...resume, parsed_content: jsonParse(resume.parsed_content, null) } : null,
     match: latestReport(row.id),
