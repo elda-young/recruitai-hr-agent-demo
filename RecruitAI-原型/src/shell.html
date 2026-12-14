@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RecruitAI 招聘协同工作台 · 可点击原型</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand"><b>RecruitAI</b><span>AI 招聘协同</span></div>
+    <label class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c746d" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+      <input type="search" placeholder="搜索候选人 / 岗位 / 申请">
+    </label>
+    <div class="topright">
+      <span class="env" title="演示数据：全部为 PRD 中的虚构口径"><i></i>演示数据 · 模拟器模式</span>
+      <span class="chip grey" id="envBadge" style="display:none">加载失败</span>
+      <button class="who"><span class="avatar">周</span><b>周敏 · HR</b></button>
+    </div>
+  </header>
+
+  <nav class="side">
+    <div class="grp">招聘</div>
+    <a class="nav on" href="#/dashboard">工作台</a>
+    <a class="nav" href="#/inbox">收件箱<span class="cnt" id="navInbox">11</span></a>
+    <a class="nav" href="#/jobs">岗位</a>
+    <a class="nav" href="#/candidates">候选人</a>
+    <a class="nav" href="#/sync">文档同步</a>
+    <div class="grp" style="margin-top:8px">系统</div>
+    <a class="nav" href="#/settings">设置</a>
+    <a class="nav" href="#/assistant">群内助手<span class="p1">P1</span></a>
+    <footer class="foot">演示数据，全部虚构<br>schema v1.4<br>规则 v2 · 12-14 生效</footer>
+  </nav>
+
+  <main class="main" id="main">
+{{PAGES}}
+  </main>
+
+  <footer class="footbar">
+    <span>最近同步 <b id="fbSync">12-14 09:12</b></span>
+    <span class="sep"></span>
+    <span>冲突 <b id="fbConflict" style="color:#8f5a1c">7</b></span>
+    <span class="sep"></span>
+    <span>失败 <b style="color:#a2382a">1</b></span>
+    <span class="sep"></span>
+    <span>解析队列 <b id="fbParse">8 / 12</b></span>
+    <div class="track"><i id="fbTrack" style="right:34%"></i></div>
+    <div class="right">
+      <button class="btn ghost" style="height:26px" data-go="#/sync">进入文档同步</button>
+      <span class="mono">TC-26 · 演示</span>
+    </div>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dh">
+    <div>
+      <div class="ey" id="dEy">—</div>
+      <h3 id="dTitle">—</h3>
+      <div class="s" id="dSub">—</div>
+    </div>
+    <button class="x" id="dClose" aria-label="关闭">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M19 5 5 19"/></svg>
+    </button>
+  </div>
+  <div class="dbody" id="dBody"></div>
+  <div class="dfoot" id="dFoot"></div>
+</aside>
+
+<div class="modal" id="modal">
+  <div class="mh" id="mTitle">确认</div>
+  <div class="mb" id="mBody"></div>
+  <div class="mf">
+    <button class="btn ghost" id="mCancel">取消</button>
+    <button class="btn solid" id="mOk">确认</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{{SCRIPT}}
+</script>
+</body>
+</html>

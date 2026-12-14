@@ -1,0 +1,27 @@
+{
+  "name": "recruitai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RecruitAI · AI 招聘协同助手（V1.0 可演示实现）",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,cyan \"node server/src/index.js\" \"npm --prefix web run dev\"",
+    "server": "node server/src/index.js",
+    "seed": "node server/src/seed.js --reset",
+    "build": "npm --prefix web run build",
+    "start": "node server/src/index.js",
+    "test": "node --test server/test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

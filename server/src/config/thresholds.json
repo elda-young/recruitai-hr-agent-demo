@@ -1,0 +1,15 @@
+{
+  "field_confidence": {
+    "auto_write": 0.85,
+    "high": 0.95,
+    "medium_low": 0.70,
+    "low": 0.50
+  },
+  "high_match_line": 80,
+  "sla_hours": 24,
+  "sla_red_hours": 48,
+  "stale_resume_days": 30,
+  "parse_retry": 1,
+  "rate_limit_qps": 0.5,
+  "conflict_rate_limit": 0.2
+}
