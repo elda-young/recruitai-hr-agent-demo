@@ -142,7 +142,6 @@ export default function Sync({ onChanged }: { onChanged: () => void }) {
       <div className="panel" style={{ marginTop: 16 }}>
         <div className="ph"><h2>冲突处理 <Chip tone="amber">{pending.length}</Chip></h2><span className="lbl">文档冲突 doc_diff · 文档与系统台账不一致，在这里直接裁决</span></div>
         <div className="pb">
-          <div className="note" style={{ marginTop: 0 }}><b>先分清：</b>收件箱「待跟进」里的 conflict 是<b>消息之间的冲突</b>；这里只处理<b>腾讯文档与系统台账的不一致</b>（doc_diff）。两处互不混用，裁决后写回一侧并记入 sync_logs。</div>
           <div className="cf-sum">
             <div><div className="k">阶段与结果</div><div className="v">{byType('stage_result')}</div></div>
             <div><div className="k">归属 / 删除 / 新增</div><div className="v">{byType('ownership') + byType('deleted_row') + byType('new_row')}</div></div>
