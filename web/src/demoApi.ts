@@ -129,7 +129,7 @@ function docOverview() {
 }
 
 function simulateMessage(preset?: any) {
-  const p = preset || SIM_SCENARIOS[0]
+  const p = preset || SIM_SCENARIOS[Math.floor(Math.random() * SIM_SCENARIOS.length)]
   const candidate = p.candidate || { id: null, name: null }
   const date = new Date().toISOString().slice(0, 10)
   const draft = {
