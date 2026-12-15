@@ -69,7 +69,7 @@ test('同一消息出现互斥面试结论时进入待跟进，不自动落库',
 
 test('面试评价保留当前轮次，建议进入下一轮不会误判为已到 HR 面', () => {
   const draft = extractDraft({
-    content: '高梓宁二面通过，技术基础扎实，建议推进下一轮。面评：专业技能 4.5/5，项目深度 4/5，沟通协作 3.5/5',
+    content: '高梓宁二面通过，技术基础扎实，建议推进下一轮。面评：综合评价 4.2/5，专业技能 4.5/5，项目深度 4/5，沟通协作 3.5/5',
     chat_name: '招聘-算法',
     sender: '李耕',
     sent_at: '2026-12-15T10:00:00+08:00',
@@ -78,7 +78,24 @@ test('面试评价保留当前轮次，建议进入下一轮不会误判为已�
   assert.equal(draft.stage?.value, 'interview_2')
   assert.equal(draft.result?.value, 'passed')
   assert.ok(draft.evaluation)
+  assert.equal(draft.evaluation.overall_rating, 4.2)
+  assert.equal(draft.evaluation.dimension_notes.length, 3)
+  assert.deepEqual(draft.evaluation.dimension_notes.map((d) => d.dimension), ['专业技能', '项目深度', '沟通协作'])
   assert.equal(draft.needs_review, false)
+})
+
+test('约面只到下周年份时生成缺失时间待跟进', () => {
+  const draft = extractDraft({
+    content: '陈星澜一面那边说下周再约，具体时间还没定，面试官也没确认',
+    chat_name: '招聘-数据',
+    sender: '王臻',
+    sent_at: '2026-12-15T10:00:00+08:00',
+  })
+  assert.equal(draft.stage?.value, 'interview_1')
+  const issue = draft.issues.find((i) => i.field === 'interview_scheduled_at')
+  assert.ok(issue)
+  assert.equal(issue.issue_type, 'missing_value')
+  assert.equal(draft.scheduled_at.raw_text, '下周')
 })
 
 test('工作台聚合返回 KPI、漏斗与待跟进', async () => {
