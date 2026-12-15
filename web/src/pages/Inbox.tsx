@@ -393,9 +393,9 @@ function MessageDrawer({ detail, detailId, jobs, meta, busy, onClose, onSaved, o
                     <div className="note">{draft.evaluation.summary || draft.evaluation.raw_comment || draft.evaluation.overall_comment || '见证据原文'}</div>
                     {evalDims.length > 0 && (
                       <div className="evaldims">
-                        {evalDims.map((d: any) => (
-                          <div className="evaldim" key={d.name}>
-                            <div className="en">{d.name}</div>
+                        {evalDims.map((d: any, i: number) => (
+                          <div className="evaldim" key={d.name || d.dimension || i}>
+                            <div className="en">{d.name || d.dimension || '评分'}</div>
                             <div className="ev"><b>{d.score}/5</b><span>{d.note}</span></div>
                           </div>
                         ))}
