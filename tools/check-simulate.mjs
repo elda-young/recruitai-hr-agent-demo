@@ -13,7 +13,7 @@ async function version() { for (let i = 0; i < 40; i++) { try { const r = await 
 let seq = 0; const pending = new Map(); let ws
 function send(method, params = {}) { const id = ++seq; ws.send(JSON.stringify({ id, method, params })); return new Promise((resolve, reject) => pending.set(id, { resolve, reject })) }
 async function evaluate(expression) { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value }
-async function waitFor(fn, ms = 8000) { for (let i = 0; i < ms / 100; i++) { if (await evaluate(fn)) return true; await sleep(100) } return false }
+async function waitFor(fn, ms = 8000) { for (let i = 0; i < ms / 100; i++) { try { if (await evaluate(fn)) return true } catch {} await sleep(100) } return false }
 async function shot(name) { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(path.join('shots', name), Buffer.from(r.data, 'base64')) }
 async function clickText(text, scope = 'button') { return evaluate(`(()=>{const el=[...document.querySelectorAll(${JSON.stringify(scope)})].find(x=>x.textContent.includes(${JSON.stringify(text)})); if(!el)return false; el.click(); return true})()`) }
 const out = {}
@@ -25,13 +25,11 @@ try {
   ws.onmessage = (ev) => { const msg = JSON.parse(ev.data); if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result) } }
   await send('Page.enable'); await send('Runtime.enable')
   out.loaded = await waitFor(`document.body.innerText.includes('招聘工作台')`, 15000)
-  out.openPicker = await clickText('模拟收到消息')
-  out.pickerShown = await waitFor(`document.body.innerText.includes('模拟收到招聘消息')`, 5000)
-  out.scenarioCount = await evaluate(`document.querySelectorAll('.simcard').length`)
-  out.labels = await evaluate(`[...document.querySelectorAll('.simcard')].map(x=>x.querySelector('b')?.textContent || '')`)
-  await shot('simulate-picker.png')
+  out.noScenarioCards = await evaluate(`document.querySelectorAll('.simcard').length === 0`)
 
-  out.pickEval = await evaluate(`(()=>{const el=[...document.querySelectorAll('.simcard')].find(x=>x.textContent.includes('面试评价 · 通过')); if(!el)return false; el.click(); return true})()`)
+  // 让本次点击随机选中「面试评价 · 通过」（index 1），后续随机恢复正常
+  await evaluate(`(()=>{const orig=Math.random;let used=false;Math.random=()=>{if(!used){used=true;return 0.2}return orig()}})()`)
+  out.clicked = await clickText('模拟收到消息')
   out.toInbox = await waitFor(`location.hash.includes('/inbox')`, 6000)
   out.toast = await waitFor(`document.body.innerText.includes('已模拟：面试评价 · 通过')`, 6000)
   out.inboxLoaded = await waitFor(`document.body.innerText.includes('消息收件箱')`, 6000)
@@ -43,7 +41,6 @@ try {
   out.dimensions = await evaluate(`[...document.querySelectorAll('.evaldim')].map(x=>x.innerText.replace(/\\s+/g,' ').trim())`)
   out.hasRecommend = await waitFor(`document.body.innerText.includes('建议：建议进入')`, 3000)
   await shot('simulate-evaluation.png')
-
   out.confirm = await clickText('确认写入台账')
   out.confirmToast = await waitFor(`document.body.innerText.includes('已写入台账：高梓宁')`, 5000)
 } catch (e) { out.error = String(e.stack || e) } finally { try { ws?.close() } catch {}; try { chrome.kill() } catch {}; console.log(JSON.stringify(out, null, 2)) }
