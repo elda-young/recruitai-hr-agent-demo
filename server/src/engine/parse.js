@@ -142,7 +142,9 @@ function detectEvaluation(text, sender, round) {
   else if (/(不建议|不合适|不推荐)/.test(text)) recommendation = 'not_recommend'
 
   const missingEval = /(评价稍后补|稍后补|回头补|补充评价)/.test(text)
+  const overallMatch = text.match(/(?:综合|整体)(?:评价|评分|得分)?\s*([0-5](?:\.\d)?)\s*\/\s*5/)
   const numericDims = [...text.matchAll(/([\u4e00-\u9fa5A-Za-z]{2,8})\s*([0-5](?:\.\d)?)\s*\/\s*5/g)]
+    .filter((m) => !/^(综合|整体)/.test(m[1]))
     .map((m) => ({ dimension: m[1], note: '面评原文评分', score: Number(m[2]) }))
   const dimensionNotes = numericDims.length
     ? numericDims
@@ -150,9 +152,11 @@ function detectEvaluation(text, sender, round) {
       ...strengths.map((s) => ({ dimension: s, note: '原文正向表述', score: 4 })),
       ...gaps.map((s) => ({ dimension: s, note: '原文负向表述', score: 2 })),
     ]
-  const overallRating = numericDims.length
-    ? Math.round((numericDims.reduce((sum, d) => sum + d.score, 0) / numericDims.length) * 10) / 10
-    : null
+  const overallRating = overallMatch
+    ? Number(overallMatch[1])
+    : numericDims.length
+      ? Math.round((numericDims.reduce((sum, d) => sum + d.score, 0) / numericDims.length) * 10) / 10
+      : null
   return {
     interviewer_name: interviewer || sender || '',
     interviewer_source: interviewer ? 'explicit' : sender ? 'sender' : 'none',
@@ -181,6 +185,10 @@ function detectTime(text, anchor) {
     /(?:^|[，,。；;\s])((?:今天|明天|后天|昨天|前天|本周|这周|下周|下下周)?(?:周|星期|礼拜)?[一二三四五六日天]?(?:上午|下午|晚上|中午|早上)?(?:\d{1,2}[:：]\d{2}|\d{1,2}\s*点(?:\s*半|\d{1,2}\s*分)?)?)/g,
   ]
   // 优先抓显式时间短语，避免吞掉整句
+  const coarseWeek = text.match(/(下下周|下周|这周|本周)/)
+  if (coarseWeek && !/(?:周|星期|礼拜)[一二三四五六日天]/.test(text)) {
+    return parseTime(coarseWeek[0], anchor)
+  }
   const phrase = text.match(/((?:20\d{2}年)?\d{1,2}月\d{1,2}[日号]|(?:今天|明天|后天|昨天|前天|本周|这周|下周|下下周)?(?:周|星期|礼拜)[一二三四五六日天]?(?:上午|下午|晚上|中午|早上)?(?:\d{1,2}[:：]\d{2}|\d{1,2}\s*点(?:\s*半|\d{1,2}\s*分)?)?|(?:今天|明天|后天|昨天|前天)(?:上午|下午|晚上|中午|早上)?(?:\d{1,2}[:：]\d{2}|\d{1,2}\s*点)?|(?:上午|下午|晚上|中午)\s*\d{1,2}\s*点|近期|月底|待定)/)
   if (phrase) candidates.push(phrase[0])
   if (!candidates.length && /(周二或周三|周三或周四|周[一二三四五六日天]或周[一二三四五六日天])/.test(text)) {
@@ -260,7 +268,7 @@ export function extractDraft(message) {
   fieldConfidence.interview_result = result ? (resultHit ? 0.9 : 0.65) : null
 
   // 安排事件：缺具体时间 -> missing_info；只到日期/时段 -> field_review + missing_info
-  const isSchedule = /(安排在|约在|约到|约复面|约初面|约面|改到|改期到|定在|面试时间定)/.test(text)
+  const isSchedule = /(安排在|约在|约到|约复面|约初面|约面|再约|约时间|改到|改期到|定在|面试时间定)/.test(text)
   let scheduleTime = null
   if (isSchedule) {
     scheduleTime = timeRef || parseTime('', anchor)
