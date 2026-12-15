@@ -13,16 +13,17 @@ async function version() { for (let i = 0; i < 40; i++) { try { const r = await 
 let seq = 0; const pending = new Map(); let ws
 function send(method, params = {}) { const id = ++seq; ws.send(JSON.stringify({ id, method, params })); return new Promise((resolve, reject) => pending.set(id, { resolve, reject })) }
 async function evaluate(expression) { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value }
-async function waitFor(fn, ms = 8000) { for (let i = 0; i < ms / 100; i++) { if (await evaluate(fn)) return true; await sleep(100) } return false }
+async function waitFor(fn, ms = 8000) { for (let i = 0; i < ms / 100; i++) { try { if (await evaluate(fn)) return true } catch {} await sleep(100) } return false }
 async function clickText(text, scope = 'button') { return evaluate(`(()=>{const el=[...document.querySelectorAll(${JSON.stringify(scope)})].find(x=>x.textContent.includes(${JSON.stringify(text)})); if(!el)return false; el.click(); return true})()`) }
 
 const cases = [
-  { label: '面试评价 · 未通过', who: '钟云舒', expect: '3/5' },
-  { label: '信息缺失', who: '陈星澜', expect: '待跟进项' },
-  { label: '面试结论冲突', who: '张知远', expect: '冲突' },
-  { label: '二面安排', who: '林嘉树', expect: '15:00' },
-  { label: 'Offer 待确认', who: '苏晓棠', expect: 'Offer' },
-  { label: '内推新候选人', who: '周子墨', expect: '待跟进项' },
+  { r: 0.0, label: '二面安排', who: '林嘉树', expect: '15:00' },
+  { r: 0.2, label: '面试评价 · 通过', who: '高梓宁', expect: '4.2/5' },
+  { r: 0.35, label: '面试评价 · 未通过', who: '钟云舒', expect: '3/5' },
+  { r: 0.5, label: 'Offer 待确认', who: '苏晓棠', expect: '薪资' },
+  { r: 0.62, label: '信息缺失', who: '陈星澜', expect: '待跟进项' },
+  { r: 0.75, label: '面试结论冲突', who: '张知远', expect: '冲突' },
+  { r: 0.9, label: '内推新候选人', who: '周子墨', expect: '待跟进项' },
 ]
 const out = []
 try {
@@ -35,17 +36,16 @@ try {
   await waitFor(`document.body.innerText.includes('招聘工作台')`, 15000)
   for (const item of cases) {
     const rec = { label: item.label }
-    rec.open = await clickText('模拟收到消息')
-    rec.picker = await waitFor(`document.body.innerText.includes('模拟收到招聘消息')`, 5000)
-    rec.pick = await evaluate(`(()=>{const el=[...document.querySelectorAll('.simcard')].find(x=>x.textContent.includes(${JSON.stringify(item.label)})); if(!el)return false; el.click(); return true})()`)
+    await evaluate(`(()=>{const orig=Math.random;let used=false;Math.random=()=>{if(!used){used=true;return ${item.r}}return orig()}})()`)
+    rec.clicked = await clickText('模拟收到消息')
     rec.toast = await waitFor(`document.body.innerText.includes(${JSON.stringify('已模拟：' + item.label)})`, 5000)
     rec.inbox = await waitFor(`document.body.innerText.includes('消息收件箱')`, 5000)
     rec.row = await waitFor(`document.body.innerText.includes(${JSON.stringify(item.who)})`, 5000)
     rec.openRow = await evaluate(`(()=>{const tr=[...document.querySelectorAll('tbody tr')].find(x=>x.textContent.includes(${JSON.stringify(item.who)})); if(!tr)return false; tr.click(); return true})()`)
     rec.drawer = await waitFor(`!!document.querySelector('.drawer')`, 4000)
     rec.expect = await waitFor(`document.body.innerText.includes(${JSON.stringify(item.expect)})`, 3000)
-    rec.close = await clickText('关闭')
-    await waitFor(`!document.querySelector('.drawer')`, 2000)
+    await evaluate(`(()=>{const b=[...document.querySelectorAll('.drawer button')].find(x=>x.textContent.trim()==='关闭'); if(b)b.click()})()`)
+    await waitFor(`!document.querySelector('.drawer')`, 1500)
     out.push(rec)
   }
 } catch (e) { out.push({ error: String(e.stack || e) }) } finally { try { ws?.close() } catch {}; try { chrome.kill() } catch {}; console.log(JSON.stringify(out, null, 2)) }
